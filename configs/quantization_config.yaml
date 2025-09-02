@@ -1,0 +1,31 @@
+# Quantization Configuration for AVLM
+
+smoothquant:
+  w_bits: 8
+  a_bits: 8
+  symmetric: true
+  calibration_samples: 512
+  alpha: 0.5
+  migration_strength: 0.5
+  
+gptq:
+  bits: 4
+  group_size: 128
+  damp_percent: 0.01
+  desc_act: true
+  sym: false
+  true_sequential: true
+  
+calibration:
+  dataset: "c4"
+  num_samples: 512
+  seq_length: 2048
+  batch_size: 4
+  
+model_config:
+  preserve_modules:
+    - "visual_encoder"
+    - "audio_encoder"
+    - "audio_projection"
+  quantize_modules:
+    - "language_decoder"

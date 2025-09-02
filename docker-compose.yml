@@ -1,0 +1,29 @@
+# Declare named volumes so Docker will create them
+volumes:
+  prometheus_data:
+  grafana_data:
+
+services:
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      # your scrape config
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # give Prometheus a place to write TSDB & query logs
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    environment:
+      # secure defaults
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+    volumes:
+      # give Grafana a place to persist its DB & plugins
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
