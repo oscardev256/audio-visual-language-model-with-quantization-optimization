@@ -39,11 +39,11 @@ audio-visual-language-model-with-quantization-optimization/
 
 ## Project Overview
 
-This project demonstrates the development of a task-specific, high-performance multimodal model that addresses the growing need for AI systems capable of processing both visual and audio inputs. By extending the state-of-the-art Qwen2-VL vision-language model with audio capabilities and applying sophisticated quantization optimization, this work showcases:
+This project demonstrates the development of a task-specific, high-performance multimodal model that addresses the growing need for AI systems capable of processing both visual and audio inputs. By extending the Qwen2-VL vision-language model with audio capabilities and applying quantization optimization, this work showcases:
 
 - **Custom Model Development**: Building specialized models for differentiated AI products
 - **Performance Engineering**: Achieving 2.37x speedup while maintaining 99.88% accuracy
-- **Production-Ready Deployment**: Integration with industry-standard frameworks (Hugging Face, vLLM)
+- **Production-Ready Deployment**: Integration with open source frameworks (Hugging Face, vLLM)
 
 ## Key Achievements
 
@@ -88,7 +88,7 @@ Maximum speedup of **1.85x** at low query rates (0.5 QPS), ideal for batch proce
 
 ### Model Components
 
-1. **Base Model**: Qwen2-VL (state-of-the-art vision-language model)
+1. **Base Model**: Qwen2-VL (vision-language model)
 2. **Audio Encoder**: Whisper encoder for robust audio feature extraction
 3. **Audio Projection Layer**: Custom projection layer for audio-language alignment
 4. **Quantization**: Applied only to language decoder to preserve feature extraction quality
@@ -108,8 +108,7 @@ Maximum speedup of **1.85x** at low query rates (0.5 QPS), ideal for batch proce
 
 Following insights from the LLM Compressor approach, I implemented:
 
-- **SmoothQuant**: For INT8 W8A8 quantization with minimal accuracy loss
-- **GPTQ**: For INT4 weight-only quantization
+- **SmoothQuant and GPTQ**: For quantization with minimal accuracy loss
 - **Selective Quantization**: Applied only to the language decoder, preserving the quality of visual and audio feature extractors
 - **Calibration Dataset**: Carefully curated dataset for quantization calibration
 
@@ -172,16 +171,15 @@ pip install vllm>=0.5.0
 ### Quick Start with Hugging Face
 
 ```python
-from transformers import Qwen2VLForConditionalGeneration, Qwen2VLProcessor
+from transformers import Qwen2VLAudioForConditionalGeneration, Qwen2VLProcessor
 import torch
 
 # Load the model and processor
-model = Qwen2VLForConditionalGeneration.from_pretrained(
-    "oscardev256/qwen2-vl-7b-audio",  # Example model path
-    torch_dtype=torch.float16,
+model = Qwen2VLAudioForConditionalGeneration.from_pretrained(
+    "OscarGD6/qwen2-vl-audio-prompt-coco-merged",  # Example model path
     device_map="auto"
 )
-processor = Qwen2VLProcessor.from_pretrained("oscardev256/qwen2-vl-7b-audio")
+processor = Qwen2VLProcessor.from_pretrained("OscarGD6/qwen2-vl-audio-prompt-coco-merged")
 
 # Process multimodal input
 audio_input = "path/to/audio.wav"
@@ -205,11 +203,7 @@ response = processor.decode(outputs[0], skip_special_tokens=True)
 from vllm import LLM, SamplingParams
 
 # Initialize quantized model
-llm = LLM(
-    model="oscardev256/qwen2-vl-7b-audio-int8",
-    quantization="smoothquant",  # or "gptq" for INT4
-    tensor_parallel_size=1
-)
+llm = LLM(model="OscarGD6/qwen2-vl-audio-prompt-coco-merged")
 
 # Run inference
 sampling_params = SamplingParams(temperature=0.7, max_tokens=256)
@@ -222,7 +216,7 @@ outputs = llm.generate(prompts, sampling_params)
 
 As highlighted in the industry analysis, custom models are becoming crucial for:
 
-1. **Task-Specific Excellence**: General models often fail at specialized tasks (e.g., healthcare document processing)
+1. **Task-Specific Excellence**: General models often fail at specialized tasks
 2. **Product Differentiation**: Unique capabilities that set products apart
 3. **Performance Optimization**: Ability to optimize for specific hardware and use cases
 
