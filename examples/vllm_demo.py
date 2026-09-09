@@ -1,17 +1,11 @@
 import gradio as gr
-import whisper
-import io
 import torch
-from PIL import Image
-from io import BytesIO
-import base64
 import re
 import time
 
 from PIL import ImageDraw
 from transformers import Qwen2VLProcessor
 from qwen_vl_utils import process_vision_info
-from huggingface_hub import snapshot_download
 
 system_msg = "You are a Vision Audio Language Model specialized in recognizing speech commands for object detection."
 # data/preprocess_asr.py
@@ -53,7 +47,6 @@ processor = Qwen2VLProcessor.from_pretrained(
 
 if __name__ == '__main__':
     from vllm import LLM, EngineArgs, SamplingParams
-    from vllm.lora.request import LoRARequest
 
     # vLLM Setup
     # -------------------------

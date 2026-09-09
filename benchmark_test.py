@@ -18,16 +18,15 @@ CONFIGS = {
     "W4A16": "OscarGD6/qwen2-vl-audio-prompt-coco-merged-W4A16-G128"
 }
 
-MODEL = CONFIGS ["W8A8"]
 
-def run_benchmark(variant, qps, num_prompts, result_dir, log_file):
+def run_benchmark(model, qps, num_prompts, result_dir, log_file):
     """Run a single benchmark configuration."""
 
     cmd = [
         "vllm", "bench", "serve",
         "--backend", "openai-chat",
         "--endpoint-type", "openai-chat",
-        "--model", MODEL,
+        "--model", model,
         "--endpoint", "/v1/chat/completions",
         "--dataset-name", "hf",
         "--dataset-path", "OscarGD6/audio-prompt-coco-balanced",
@@ -90,8 +89,8 @@ def main():
             result_dir = f"logs/json/{variant}_{qps_str}_{ts}"
             os.makedirs(result_dir, exist_ok=True)
 
-            # Run the benchmark
-            success = run_benchmark(variant, qps, num_prompts, result_dir, log_file)
+            # Run the benchmark against this variant's own checkpoint
+            success = run_benchmark(model_path, qps, num_prompts, result_dir, log_file)
 
             if success:
                 print(f"  ✅ Completed successfully")
@@ -104,7 +103,7 @@ def main():
     print("\n" + "=" * 60)
     print("🎉 Benchmark comparison completed!")
     print("\nTo plot the results, run:")
-    print("  python plot_benchmark_results.py")
+    print("  python plot_benchmark_test_results.py")
 
 if __name__ == "__main__":
     main()

@@ -1,12 +1,17 @@
-# ~/monitoring/prometheus.yml
+# Prometheus scrape config for a vLLM server serving the AVLM checkpoints.
+#
+# Defaults to a vLLM server on the host. Edit `targets` to point at your own
+# deployment -- Prometheus does not expand environment variables in this file,
+# so the value must be written literally. For a remote HTTPS endpoint such as
+# Cloud Run, set `scheme: https` and use a `host:443` target.
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: "vllm-cloudrun"
-    scheme: https
+  - job_name: "vllm"
+    scheme: http
     metrics_path: /metrics
     static_configs:
       - targets:
-          - vllm-cloudrun-766363323327.us-central1.run.app:443
+          - host.docker.internal:8000

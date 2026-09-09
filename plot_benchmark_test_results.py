@@ -5,6 +5,7 @@ import os
 import re
 import json
 import csv
+import argparse
 from collections import defaultdict
 
 import numpy as np
@@ -14,11 +15,29 @@ from matplotlib.ticker import FuncFormatter, NullFormatter
 # =========================
 # Config
 # =========================
-BASE_DIR = "/content/logs/json"     # change if needed
-PLOT_TPOT_PATH     = "benchmark_comparison.png"
-PLOT_SPEEDUP_W4_PATH = "speedup_W4A16_vs_W16A16.png"
-PLOT_SPEEDUP_W8_PATH = "speedup_W8A8_vs_W16A16.png"
-CSV_PATH           = "aggregate_results.csv"
+parser = argparse.ArgumentParser(
+    description="Aggregate and plot vLLM benchmark results produced by benchmark_test.py"
+)
+parser.add_argument(
+    "--results-dir",
+    default="logs/json",
+    help="Directory of per-run result folders (default: logs/json, where benchmark_test.py writes)",
+)
+parser.add_argument(
+    "--output-dir",
+    default="benchmarks",
+    help="Directory to write plots and the aggregate CSV into (default: benchmarks)",
+)
+args = parser.parse_args()
+
+BASE_DIR = args.results_dir
+OUT_DIR = args.output_dir
+os.makedirs(OUT_DIR, exist_ok=True)
+
+PLOT_TPOT_PATH       = os.path.join(OUT_DIR, "benchmark_comparison.png")
+PLOT_SPEEDUP_W4_PATH = os.path.join(OUT_DIR, "speedup_W4A16_vs_W16A16.png")
+PLOT_SPEEDUP_W8_PATH = os.path.join(OUT_DIR, "speedup_W8A8_vs_W16A16.png")
+CSV_PATH             = os.path.join(OUT_DIR, "aggregate_results.csv")
 
 # =========================
 # Helpers

@@ -9,7 +9,7 @@
 ## Installation
 
 ```bash
-# Clone the repository
+# Clone this repository (write-up, examples and benchmark harness)
 git clone https://github.com/oscardev256/audio-visual-language-model-with-quantization-optimization.git
 cd audio-visual-language-model-with-quantization-optimization
 
@@ -19,9 +19,29 @@ source avlm-env/bin/activate  # Linux/Mac
 # or
 avlm-env\Scripts\activate  # Windows
 
-# Install dependencies
-pip install -e ".[serving,quantization]"
+# Install the supporting dependencies
+pip install -r requirements.txt
 ```
+
+### Installing the model code
+
+The model itself is not in this repository — it lives on fork branches of
+Transformers and vLLM. Install whichever path you intend to use.
+
+```bash
+# Hugging Face Transformers path: adds Qwen2VLAudioForConditionalGeneration
+pip install git+https://github.com/oscardev256/transformers@feature/audio_support
+
+# Vision/audio preprocessing helpers
+pip install "git+https://github.com/oscardev256/Qwen2.5-VL@feature/qwen2_vl_audio_support#subdirectory=qwen-vl-utils"
+
+# vLLM path: registers the architecture for high-throughput serving
+pip install git+https://github.com/oscardev256/vllm-experimental@qwen2vl_audio
+```
+
+The published checkpoints declare `"architectures": ["Qwen2VLAudioForConditionalGeneration"]`
+in their `config.json`, so both frameworks resolve the correct class from the
+model path without further configuration.
 
 ## Model Deployment Options
 
@@ -30,23 +50,31 @@ pip install -e ".[serving,quantization]"
 Best for: Research, experimentation, custom pipelines
 
 ```python
-from transformers import AutoModel, AutoProcessor
+from transformers import Qwen2VLAudioForConditionalGeneration, Qwen2VLProcessor
 
-model = AutoModel.from_pretrained("your-model-path")
-processor = AutoProcessor.from_pretrained("your-model-path")
+model_id = "OscarGD6/qwen2-vl-audio-prompt-coco-merged-SmoothQuant-W8A8-G128"
+model = Qwen2VLAudioForConditionalGeneration.from_pretrained(model_id, device_map="auto")
+processor = Qwen2VLProcessor.from_pretrained(model_id)
 ```
+
+See [`examples/inference_example.py`](../examples/inference_example.py) for a
+complete image + spoken-command run.
 
 ### Option 2: vLLM Server
 
 Best for: Production, high-throughput serving
 
 ```bash
-# Start vLLM server with quantized model
+# Start vLLM server with a quantized checkpoint.
+# Both W8A8 and W4A16 are llm-compressor checkpoints, so the quantization
+# method is compressed-tensors in either case.
 python -m vllm.entrypoints.openai.api_server \
-    --model your-model-path \
-    --quantization smoothquant \
+    --model OscarGD6/qwen2-vl-audio-prompt-coco-merged-SmoothQuant-W8A8-G128 \
+    --quantization compressed-tensors \
     --tensor-parallel-size 1 \
-    --gpu-memory-utilization 0.95
+    --gpu-memory-utilization 0.90 \
+    --limit-mm-per-prompt image=1,audio=1 \
+    --trust-remote-code
 ```
 
 ## Docker Deployment
@@ -57,11 +85,14 @@ FROM nvidia/cuda:11.8.0-runtime-ubuntu22.04
 WORKDIR /app
 COPY . .
 
-RUN pip install -e ".[serving]"
+# The audio architecture is registered by the vLLM fork, not by this repo.
+RUN pip install -r requirements.txt \
+ && pip install git+https://github.com/oscardev256/vllm-experimental@qwen2vl_audio
 
 CMD ["python", "-m", "vllm.entrypoints.openai.api_server", \
-     "--model", "/models/avlm-quantized", \
-     "--quantization", "smoothquant"]
+     "--model", "OscarGD6/qwen2-vl-audio-prompt-coco-merged-SmoothQuant-W8A8-G128", \
+     "--quantization", "compressed-tensors", \
+     "--trust-remote-code"]
 ```
 
 ## Monitoring Setup

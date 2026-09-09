@@ -4,24 +4,26 @@ A custom multimodal AI model that extends Qwen2-VL with audio understanding capa
 
 ## Repository Structure
 
+This repository is the **project write-up**. The model implementation lives on
+fork branches of Transformers and vLLM, linked under
+[Implementation Details](#implementation-details); what is checked in here is the
+supporting material — examples, configuration, and the benchmark harness.
+
 ```
 audio-visual-language-model-with-quantization-optimization/
 ├── README.md                    # This file
-├── setup.py                     # Package installation configuration
-├── pyproject.toml              # Modern Python project configuration
-├── requirements.txt            # Direct dependencies
+├── requirements.txt            # Dependencies for the supporting code
 ├── .gitignore                  # Git ignore patterns
 │
-├── src/                        # Source code
-│   ├── __init__.py
-│   ├── transformers_integration/   # Hugging Face Transformers integration
-│   │   └── __init__.py
-│   └── vllm_integration/          # vLLM framework integration
-│       └── __init__.py
+├── benchmark_test.py           # Benchmark sweep driver
+├── plot_benchmark_test_results.py  # Aggregation and plotting
+│
+├── docker-compose.yml          # Prometheus + Grafana monitoring stack
+├── prometheus.yml              # Scrape config for the vLLM server
 │
 ├── examples/                   # Usage examples
-│   ├── inference_example.py    # Basic inference demo
-│   └── vllm_demo.py           # vLLM serving example
+│   ├── inference_example.py    # Transformers path (requires the fork)
+│   └── vllm_demo.py           # vLLM serving + Gradio demo
 │
 ├── configs/                    # Configuration files
 │   └── quantization_config.yaml   # Quantization parameters
@@ -157,58 +159,83 @@ This AVLM model enables various multimodal applications:
 ## Installation & Usage
 
 ### Prerequisites
+
+The audio pathway is not in upstream Transformers or vLLM — install the fork
+branch for whichever framework you intend to use.
+
 ```bash
 # Create virtual environment
 python -m venv avlm-env
 source avlm-env/bin/activate  # On Windows: avlm-env\Scripts\activate
 
-# Install dependencies
-pip install torch torchvision torchaudio
-pip install transformers>=4.40.0
-pip install vllm>=0.5.0
+# Supporting dependencies for this repository
+pip install -r requirements.txt
+
+# Model code: Hugging Face Transformers path
+pip install git+https://github.com/oscardev256/transformers@feature/audio_support
+
+# Model code: vLLM path
+pip install git+https://github.com/oscardev256/vllm-experimental@qwen2vl_audio
 ```
 
 ### Quick Start with Hugging Face
 
 ```python
+import librosa
+from PIL import Image
 from transformers import Qwen2VLAudioForConditionalGeneration, Qwen2VLProcessor
-import torch
 
-# Load the model and processor
-model = Qwen2VLAudioForConditionalGeneration.from_pretrained(
-    "OscarGD6/qwen2-vl-audio-prompt-coco-merged",  # Example model path
-    device_map="auto"
-)
-processor = Qwen2VLProcessor.from_pretrained("OscarGD6/qwen2-vl-audio-prompt-coco-merged")
+model_id = "OscarGD6/qwen2-vl-audio-prompt-coco-merged"
+model = Qwen2VLAudioForConditionalGeneration.from_pretrained(model_id, device_map="auto")
+processor = Qwen2VLProcessor.from_pretrained(model_id)
 
-# Process multimodal input
-audio_input = "path/to/audio.wav"
-image_input = "path/to/image.jpg"
-text_prompt = "Describe what you see and hear"
+# Load multimodal input
+image = Image.open("path/to/image.jpg").convert("RGB")
+waveform, sample_rate = librosa.load("path/to/audio.wav", sr=16000)
 
-# Generate response
+# The chat template inserts <|image_pad|> and <|audio_pad|> placeholders,
+# which the processor expands to match the encoded feature lengths.
+conversation = [{
+    "role": "user",
+    "content": [{"type": "image", "image": image}, {"type": "audio", "audio": None}],
+}]
+text = processor.apply_chat_template(conversation, add_generation_prompt=True, tokenize=False)
+
 inputs = processor(
-    text=text_prompt,
-    images=image_input,
-    audio=audio_input,
-    return_tensors="pt"
-)
-outputs = model.generate(**inputs)
-response = processor.decode(outputs[0], skip_special_tokens=True)
+    text=[text],
+    images=[image],
+    audio_inputs=[(waveform, sample_rate)],
+    return_tensors="pt",
+).to(model.device)
+
+outputs = model.generate(**inputs, max_new_tokens=32)
+response = processor.batch_decode(
+    outputs[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True
+)[0]
 ```
+
+Full script: [`examples/inference_example.py`](examples/inference_example.py).
 
 ### Deployment with vLLM
 
 ```python
 from vllm import LLM, SamplingParams
 
-# Initialize quantized model
-llm = LLM(model="OscarGD6/qwen2-vl-audio-prompt-coco-merged")
+# The W8A8/W4A16 checkpoints are llm-compressor artifacts, so the quantization
+# method is compressed-tensors for both.
+llm = LLM(
+    model="OscarGD6/qwen2-vl-audio-prompt-coco-merged-SmoothQuant-W8A8-G128",
+    quantization="compressed-tensors",
+    limit_mm_per_prompt={"image": 1, "audio": 1},
+    trust_remote_code=True,
+)
 
-# Run inference
 sampling_params = SamplingParams(temperature=0.7, max_tokens=256)
 outputs = llm.generate(prompts, sampling_params)
 ```
+
+Full script, including a Gradio front end:
+[`examples/vllm_demo.py`](examples/vllm_demo.py).
 
 ## Technical Insights
 
