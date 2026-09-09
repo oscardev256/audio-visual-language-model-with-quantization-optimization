@@ -41,11 +41,18 @@ audio-visual-language-model-with-quantization-optimization/
 
 ## Project Overview
 
-This project demonstrates the development of a task-specific, high-performance multimodal model that addresses the growing need for AI systems capable of processing both visual and audio inputs. By extending the Qwen2-VL vision-language model with audio capabilities and applying quantization optimization, this work showcases:
+Qwen2-VL takes images and text. This project adds a third input: audio. A
+Whisper encoder and a trained projection layer feed audio features into the
+decoder at `<|audio_pad|>` positions, the same way images enter at
+`<|image_pad|>`. The result is a model that takes a picture and a spoken
+command and returns a bounding box.
 
-- **Custom Model Development**: Building specialized models for differentiated AI products
-- **Performance Engineering**: Achieving 2.37x speedup while maintaining 99.88% accuracy
-- **Production-Ready Deployment**: Integration with open source frameworks (Hugging Face, vLLM)
+The decoder is then quantized to INT8 and INT4 with SmoothQuant and GPTQ,
+leaving the vision and audio encoders at full precision. INT8 runs 2.37x
+faster than the BF16 baseline at 5 QPS and recovers 99.88% of its accuracy.
+
+Both paths are served through open source frameworks: Hugging Face
+Transformers for single-request use, vLLM for throughput.
 
 ## Key Achievements
 
@@ -237,38 +244,6 @@ outputs = llm.generate(prompts, sampling_params)
 Full script, including a Gradio front end:
 [`examples/vllm_demo.py`](examples/vllm_demo.py).
 
-## Technical Insights
-
-### Why Custom Models Matter
-
-As highlighted in the industry analysis, custom models are becoming crucial for:
-
-1. **Task-Specific Excellence**: General models often fail at specialized tasks
-2. **Product Differentiation**: Unique capabilities that set products apart
-3. **Performance Optimization**: Ability to optimize for specific hardware and use cases
-
-### Quantization Engineering Challenges
-
-This project addresses key challenges in custom model optimization:
-
-1. **Parameter Permutation Problem**: Finding optimal quantization parameters for specific workloads
-2. **Accuracy Preservation**: Maintaining model quality while reducing precision
-3. **Hardware Optimization**: Maximizing throughput on available GPU resources
-
-## Future Work
-
-1. **Extended Quantization Support**
-   - FP8 quantization for newer hardware
-   - Mixed-precision strategies for further optimization
-
-2. **Hardware Expansion**
-   - Support for non-NVIDIA accelerators
-   - Edge deployment optimizations
-
-3. **Model Capabilities**
-   - Additional modalities (e.g., video understanding)
-   - Larger model variants with audio support
-
 ## Acknowledgments
 
 This project builds upon:
@@ -276,7 +251,3 @@ This project builds upon:
 - [Whisper](https://github.com/openai/whisper) by OpenAI
 - [vLLM](https://github.com/vllm-project/vllm) project
 - Quantization techniques from [LLM Compressor](https://github.com/vllm-project/llm-compressor)
-
----
-
-*This project demonstrates the power of custom model development in the era of open-source AI, combining state-of-the-art models with innovative engineering to create production-ready solutions.*
